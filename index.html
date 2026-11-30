@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Интерактивная доска • Занятие 2: Минно-взрывные заграждения (ДПМ КР)</title>
+<style>
+  :root {
+    --stone: #1c1917;
+    --brown: #78350f;
+    --danger: #dc2626;
+    --safe: #059669;
+    --amber: #d97706;
+    --bg: #fefce8;
+    --card: #ffffff;
+    --text: #1c1917;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { background: #f5f5f4; color: var(--text); overflow-x: hidden; user-select: none; }
+
+  .topbar {
+    background: var(--stone);
+    color: #fff;
+    padding: 10px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 4px solid var(--danger);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+  }
+  .brand h1 { font-size: 18px; font-weight: 700; }
+  .brand p { font-size: 12px; color: #d6d3d1; }
+
+  .toolbar-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .timer-box {
+    background: #292524;
+    border: 1px solid #44403c;
+    padding: 5px 12px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .timer-display { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fbbf24; }
+  .stage-badge { font-size: 11px; background: #b45309; padding: 2px 7px; border-radius: 4px; font-weight: 600; }
+
+  .btn {
+    border: none; padding: 7px 12px; border-radius: 6px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn-green { background: var(--safe); color: #fff; }
+  .btn-red { background: var(--danger); color: #fff; }
+  .btn-amber { background: var(--amber); color: #fff; }
+  .btn-slate { background: #44403c; color: #fff; }
+  .btn-outline { background: #fff; color: var(--stone); border: 1.5px solid #a8a29e; }
+  .btn.active-draw { box-shadow: 0 0 0 3px #facc15; background: #dc2626; }
+  .color-dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+
+  .tabs {
+    display: flex; background: #e7e5e4; padding: 8px 20px 0; gap: 8px; border-bottom: 2px solid #d6d3d1;
+  }
+  .tab {
+    padding: 10px 18px; background: #d6d3d1; color: #292524; border-radius: 8px 8px 0 0;
+    font-weight: 700; font-size: 14px; cursor: pointer; border: none;
+  }
+  .tab.active { background: #fff; color: var(--brown); border-top: 3px solid var(--danger); }
+
+  .container { max-width: 1340px; margin: 16px auto; padding: 0 20px 40px; }
+  .panel { display: none; background: var(--card); border-radius: 12px; padding: 20px; box-shadow: 0 4px 16px rgba(28,25,23,0.08); }
+  .panel.active { display: block; }
+
+  .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 2px solid #e7e5e4; padding-bottom: 10px; }
+  .panel-header h2 { font-size: 20px; color: var(--brown); }
+
+  .grid-2 { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; }
+  .card { background: #fafaf9; border: 1.5px solid #d6d3d1; border-radius: 10px; padding: 14px; }
+  .card h3 { font-size: 16px; margin-bottom: 8px; color: var(--stone); }
+
+  .feedback-box {
+    margin-top: 12px; padding: 12px 14px; border-radius: 8px; font-size: 14px; line-height: 1.45;
+    font-weight: 600; background: #fffbeb; border-left: 5px solid var(--amber); color: #78350f;
+  }
+  .feedback-box.ok { background: #ecfdf5; border-left-color: var(--safe); color: #065f46; }
+  .feedback-box.err { background: #fef2f2; border-left-color: var(--danger); color: #991b1b; }
+
+  /* Mine cards grid */
+  .mine-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+  .mine-card {
+    background: #fff; border: 2px solid #d6d3d1; border-radius: 10px; padding: 12px; cursor: pointer; transition: 0.15s;
+  }
+  .mine-card:hover, .mine-card.active { border-color: var(--danger); background: #fef2f2; }
+  .mine-card h4 { color: var(--danger); font-size: 15px; margin-bottom: 4px; }
+  .mine-card p { font-size: 12.5px; color: #44403c; }
+
+  /* Sequence Constructor */
+  .seq-list { display: flex; flex-direction: column; gap: 8px; }
+  .seq-item {
+    background: #fff; border: 2px solid #d6d3d1; border-radius: 8px; padding: 11px 14px;
+    font-size: 14px; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+  }
+  .seq-item:hover { border-color: var(--amber); background: #fffbeb; }
+  .seq-item.done { background: #dcfce7; border-color: var(--safe); color: #065f46; pointer-events: none; }
+  .seq-badge { background: var(--brown); color: #fff; padding: 2px 9px; border-radius: 12px; font-size: 12px; }
+
+  #drawCanvas {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 900; pointer-events: none;
+  }
+  #drawCanvas.drawing { pointer-events: auto; cursor: crosshair; }
+  .hotspot { cursor: pointer; }
+</style>
+</head>
+<body>
+
+<canvas id="drawCanvas"></canvas>
+
+<div class="topbar">
+  <div class="brand">
+    <h1>ИНТЕРАКТИВНАЯ ДОСКА • Занятие № 15: Минно-взрывные заграждения</h1>
+    <p>Колледж МУ «Ала-Тоо» • ДПМ КР (Закон КР «О Гражданской защите» № 54 ст. 12, УК КР ст. 267)</p>
+  </div>
+  <div class="toolbar-controls">
+    <div class="timer-box">
+      <span class="stage-badge" id="stageBadge">Вводная (5 мин)</span>
+      <span class="timer-display" id="timerDisplay">40:00</span>
+      <button class="btn btn-green" onclick="startTimer()">▶</button>
+      <button class="btn btn-slate" onclick="pauseTimer()">⏸</button>
+      <button class="btn btn-slate" onclick="resetTimer()">↺</button>
+    </div>
+    <button class="btn btn-red" id="drawToggleBtn" onclick="toggleDraw()">✏️ Маркер доски: ВЫКЛ</button>
+    <div class="color-dot" style="background:#dc2626" onclick="setPenColor('#dc2626')"></div>
+    <div class="color-dot" style="background:#2563eb" onclick="setPenColor('#2563eb')"></div>
+    <div class="color-dot" style="background:#16a34a" onclick="setPenColor('#16a34a')"></div>
+    <div class="color-dot" style="background:#eab308" onclick="setPenColor('#eab308')"></div>
+    <button class="btn btn-slate" onclick="clearCanvas()">🧹 Очистить пометки</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab(0)">1. Саперная разведка: Найди 6 признаков МВЗ</button>
+  <button class="tab" onclick="switchTab(1)">2. Интерактивный стенд: ТТХ и срабатывание мин</button>
+  <button class="tab" onclick="switchTab(2)">3. Алгоритм действий при обнаружении ВОП (112)</button>
+</div>
+
+<div class="container">
+  <!-- TAB 1: DEMASKING SIGNS -->
+  <div class="panel active" id="panel0">
+    <div class="panel-header">
+      <h2>Интерактив № 1: Обнаружь 6 демаскирующих признаков МВЗ на горной дороге КР</h2>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span style="font-weight:800; font-size:16px; color:#dc2626;" id="foundCounter">Обнаружено признаков: 0 / 6</span>
+        <button class="btn btn-outline" onclick="resetSigns()">🔄 Сбросить поиск</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <svg viewBox="0 0 760 440" width="100%" style="border-radius:8px; border:2px solid #78716c;">
+          <!-- Mountain sky and slopes -->
+          <rect x="0" y="0" width="760" height="440" fill="#d9f99d"/>
+          <polygon points="0,0 240,0 130,150 0,130" fill="#78716c"/>
+          <polygon points="540,0 760,0 760,160 630,130" fill="#57534e"/>
+          <text x="115" y="45" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff">Горный склон (Тянь-Шань)</text>
+
+          <!-- Mountain Road & Trail -->
+          <path d="M 80,440 Q 220,280 360,230 T 680,40" fill="none" stroke="#a8a29e" stroke-width="85"/>
+          <path d="M 80,440 Q 220,280 360,230 T 680,40" fill="none" stroke="#78716c" stroke-width="4" stroke-dasharray="10,8"/>
+
+          <!-- Hotspot 1: Disturbed Soil Mound (TM-62M) -->
+          <g class="hotspot" onclick="foundSign(1)">
+            <ellipse cx="220" cy="310" rx="22" ry="13" fill="#78350f" stroke="#451a03" stroke-width="1.5"/>
+            <circle id="ring1" cx="220" cy="310" r="26" fill="none" stroke="#dc2626" stroke-width="3" opacity="0"/>
+          </g>
+
+          <!-- Hotspot 2: Tripwire & Stake (OZM-72) -->
+          <g class="hotspot" onclick="foundSign(2)">
+            <rect x="315" y="195" width="5" height="22" fill="#1c1917"/>
+            <line x1="320" y1="202" x2="405" y2="212" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2"/>
+            <rect x="405" y="198" width="5" height="22" fill="#1c1917"/>
+            <circle id="ring2" cx="362" cy="206" r="32" fill="none" stroke="#dc2626" stroke-width="3" opacity="0"/>
+          </g>
+
+          <!-- Hotspot 3: Wilted grass & track ruts -->
+          <g class="hotspot" onclick="foundSign(3)">
+            <rect x="135" y="215" width="48" height="26" rx="6" fill="#fde047" opacity="0.85"/>
+            <line x1="140" y1="222" x2="178" y2="222" stroke="#854d0e" stroke-width="2" stroke-dasharray="3,3"/>
+            <line x1="140" y1="234" x2="178" y2="234" stroke="#854d0e" stroke-width="2" stroke-dasharray="3,3"/>
+            <circle id="ring3" cx="159" cy="228" r="28" fill="none" stroke="#dc2626" stroke-width="3" opacity="0"/>
+          </g>
+
+          <!-- Hotspot 4: Warning sign / wire fence -->
+          <g class="hotspot" onclick="foundSign(4)">
+            <line x1="510" y1="270" x2="510" y2="310" stroke="#1c1917" stroke-width="3"/>
+            <polygon points="495,270 525,270 510,250" fill="#dc2626"/>
+            <text x="510" y="266" text-anchor="middle" font-size="9" font-weight="bold" fill="#fff">!</text>
+            <circle id="ring4" cx="510" cy="275" r="28" fill="none" stroke="#dc2626" stroke-width="3" opacity="0"/>
+          </g>
+
+          <!-- Hotspot 5: Discarded fuse pin, ring & tape -->
+          <g class="hotspot" onclick="foundSign(5)">
+            <circle cx="455" cy="135" r="6" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+            <rect x="464" y="131" width="12" height="7" fill="#1d4ed8"/>
+            <circle id="ring5" cx="462" cy="135" r="24" fill="none" stroke="#dc2626" stroke-width="3" opacity="0"/>
+          </g>
+
+          <!-- Hotspot 6: Unnatural stone cairn on mountain trail -->
+          <g class="hotspot" onclick="foundSign(6)">
+            <circle cx="575" cy="115" r="10" fill="#57534e"/>
+            <circle cx="590" cy="115" r="9" fill="#44403c"/>
+            <circle cx="582" cy="103" r="7" fill="#78716c"/>
+            <circle id="ring6" cx="582" cy="110" r="26" fill="none" stroke="#dc2626" stroke-width="3" opacity="0"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="card">
+        <h3>Журнал инженерной разведки отделения:</h3>
+        <p style="font-size:13px; margin-bottom:10px;">Нажимайте на подозрительные объекты на дороге и обочинах горного ущелья:</p>
+        <ul id="foundList" style="font-size:13px; padding-left:18px; line-height:1.6; min-height:190px;">
+          <li style="color:#78716c;">Пока ни один признак не отмечен...</li>
+        </ul>
+        <div id="signFeedback" class="feedback-box">
+          Подсказка: внимательно осмотрите дорожное полотно, обочину с колышками, желтое пятно травы, указку, мелкие предметы и сложенные камни.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: MINE TRIGGER SIMULATOR -->
+  <div class="panel" id="panel1">
+    <div class="panel-header">
+      <h2>Интерактив № 2: Тактико-технические характеристики и стенд срабатывания мин</h2>
+    </div>
+    <p style="font-size:14px; margin-bottom:12px;">1. Выберите образец мины, затем нажмите кнопку имитации воздействия, чтобы проверить порог срабатывания взрывателя:</p>
+
+    <div class="mine-grid">
+      <div class="mine-card active" onclick="selectMine('tm62', this)">
+        <h4>ТМ-62М (Противотанковая)</h4>
+        <p>Фугасная, ВВ 7,0–7,5 кг. Взрыватель МВЧ-62 (нажимной: 150–550 кгс).</p>
+      </div>
+      <div class="mine-card" onclick="selectMine('tm89', this)">
+        <h4>ТМ-89 (Противотанковая)</h4>
+        <p>Противоднищевая кумулятивная, ВВ 6,7 кг. Магнитный неконтактный датчик.</p>
+      </div>
+      <div class="mine-card" onclick="selectMine('pmn2', this)">
+        <h4>ПМН-2 (Противопехотная)</h4>
+        <p>Фугасная, ВВ 100 г. Нажимной датчик цели (усилие 5–25 кгс). Запрещена Оттавской конвенцией.</p>
+      </div>
+      <div class="mine-card" onclick="selectMine('pomz2', this)">
+        <h4>ПОМЗ-2М (Осколочная)</h4>
+        <p>Кругового поражения на колышке, ВВ 75 г. Натяжная проволока, радиус 4–8 м.</p>
+      </div>
+      <div class="mine-card" onclick="selectMine('ozm72', this)">
+        <h4>ОЗМ-72 (Выпрыгивающая)</h4>
+        <p>Осколочная, ВВ 660 г. Подрыв на высоте 0,6–0,9 м, 2400 осколков, радиус до 25 м.</p>
+      </div>
+      <div class="mine-card" onclick="selectMine('mon50', this)">
+        <h4>МОН-50 (Направленная)</h4>
+        <p>Осколочная направленного действия, ВВ 700 г. Сектор 54° на дальность до 50 м.</p>
+      </div>
+    </div>
+
+    <div class="card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+      <div>
+        <strong style="font-size:15px;">Имитация воздействия на выбранную мину:</strong>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-amber" onclick="testTrigger('soldier')">🥾 Наступил пехотинец (80 кгс)</button>
+        <button class="btn btn-red" onclick="testTrigger('wire')">〰️ Задета проволочная растяжка</button>
+        <button class="btn btn-slate" onclick="testTrigger('tank')">🛡️ Наезд/проезд БМП или танка (14–40 т)</button>
+      </div>
+    </div>
+    <div id="triggerFeedback" class="feedback-box">Выберите мину и нажмите кнопку воздействия для проверки.</div>
+  </div>
+
+  <!-- TAB 3: EMERGENCY ALGORITHM 112 -->
+  <div class="panel" id="panel2">
+    <div class="panel-header">
+      <h2>Интерактив № 3: Собери правильный алгоритм действий при обнаружении ВОП (Закон КР № 54)</h2>
+      <button class="btn btn-outline" onclick="resetSeq()">🔄 Перемешать заново</button>
+    </div>
+    <p style="font-size:14px; margin-bottom:12px;">Нажимайте на действия в строгой последовательности с <b>1-го по 6-й шаг</b> согласно требованиям МЧС КР:</p>
+    <div class="seq-list" id="seqList"></div>
+    <div id="seqFeedback" class="feedback-box">Выберите <b>Шаг № 1</b> — самое первое действие человека, заметившего подозрительный или взрывоопасный предмет.</div>
+  </div>
+</div>
+
+<script>
+  // Timer
+  let totalSec = 40 * 60, timerInt = null;
+  function updateTimerUI() {
+    const m = Math.floor(totalSec / 60), s = totalSec % 60;
+    document.getElementById('timerDisplay').textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+    const el = 40 - m;
+    const b = document.getElementById('stageBadge');
+    if (el < 5) { b.textContent = 'Вводная (5 мин)'; b.style.background = '#0284c7'; }
+    else if (el < 35) { b.textContent = 'Основная (30 мин)'; b.style.background = '#15803d'; }
+    else { b.textContent = 'Заключительная (5 мин)'; b.style.background = '#d97706'; }
+  }
+  function startTimer() { if (!timerInt) timerInt = setInterval(() => { if (totalSec > 0) { totalSec--; updateTimerUI(); } }, 1000); }
+  function pauseTimer() { clearInterval(timerInt); timerInt = null; }
+  function resetTimer() { pauseTimer(); totalSec = 40 * 60; updateTimerUI(); }
+
+  // Drawing Canvas
+  const canvas = document.getElementById('drawCanvas'), ctx = canvas.getContext('2d');
+  let drawMode = false, isDrawing = false, penColor = '#dc2626';
+  function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  window.addEventListener('resize', resizeCanvas); resizeCanvas();
+  function toggleDraw() {
+    drawMode = !drawMode;
+    const btn = document.getElementById('drawToggleBtn');
+    canvas.classList.toggle('drawing', drawMode);
+    btn.classList.toggle('active-draw', drawMode);
+    btn.textContent = drawMode ? '✏️ Маркер доски: ВКЛ' : '✏️ Маркер доски: ВЫКЛ';
+  }
+  function setPenColor(c) { penColor = c; if (!drawMode) toggleDraw(); }
+  function clearCanvas() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+  function getPos(e) { return e.touches && e.touches.length ? {x:e.touches[0].clientX, y:e.touches[0].clientY} : {x:e.clientX, y:e.clientY}; }
+  canvas.addEventListener('mousedown', e => { if (!drawMode) return; isDrawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+  canvas.addEventListener('mousemove', e => { if (!isDrawing) return; const p = getPos(e); ctx.strokeStyle = penColor; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.lineTo(p.x, p.y); ctx.stroke(); });
+  canvas.addEventListener('mouseup', () => isDrawing = false);
+  canvas.addEventListener('touchstart', e => { if (!drawMode) return; e.preventDefault(); isDrawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }, {passive:false});
+  canvas.addEventListener('touchmove', e => { if (!isDrawing) return; e.preventDefault(); const p = getPos(e); ctx.strokeStyle = penColor; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.lineTo(p.x, p.y); ctx.stroke(); }, {passive:false});
+  canvas.addEventListener('touchend', () => isDrawing = false);
+
+  function switchTab(idx) {
+    document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+    document.querySelectorAll('.panel').forEach((p, i) => p.classList.toggle('active', i === idx));
+  }
+
+  // TAB 1: 6 Demasking Signs
+  const signDetails = {
+    1: '1. Свежевскопанный бугорок грунта на дороге — вероятная установка противотанковой мины ТМ-62М.',
+    2: '2. Колышки и тонкая проволочная растяжка поперек обочины — признак осколочной мины ОЗМ-72 или ПОМЗ-2М.',
+    3: '3. Пожелтевшая/увядшая трава и обрывающиеся следы гусениц — замаскированная группа мин.',
+    4: '4. Предупреждающий знак / указка «МИНЫ» — обозначенная граница минного поля (Протокол II КНО).',
+    5: '5. Брошенная предохранительная чека с кольцом и изолента — следы работы минера.',
+    6: '6. Неестественно сложенная пирамидка из камней на горной тропе — ориентир-указка минированного участка в горах КР.'
+  };
+  let foundSet = new Set();
+  function foundSign(id) {
+    document.getElementById('ring' + id).setAttribute('opacity', '1');
+    foundSet.add(id);
+    document.getElementById('foundCounter').textContent = `Обнаружено признаков: ${foundSet.size} / 6`;
+    const list = document.getElementById('foundList');
+    list.innerHTML = Array.from(foundSet).sort().map(k => `<li style="margin-bottom:6px; font-weight:600; color:#065f46;">${signDetails[k]}</li>`).join('');
+    const fb = document.getElementById('signFeedback');
+    fb.className = 'feedback-box ok';
+    fb.textContent = foundSet.size === 6
+      ? 'БЛЕСТЯЩЕ! Все 6 демаскирующих признаков МВЗ обнаружены! Участок дороги заблокирован до прибытия саперов.'
+      : `Признак № ${id} зафиксирован! Продолжайте осмотр местности (осталось найти: ${6 - foundSet.size}).`;
+  }
+  function resetSigns() {
+    foundSet.clear();
+    for (let i = 1; i <= 6; i++) document.getElementById('ring' + i).setAttribute('opacity', '0');
+    document.getElementById('foundCounter').textContent = 'Обнаружено признаков: 0 / 6';
+    document.getElementById('foundList').innerHTML = '<li style="color:#78716c;">Пока ни один признак не отмечен...</li>';
+    const fb = document.getElementById('signFeedback');
+    fb.className = 'feedback-box';
+    fb.textContent = 'Нажимайте на подозрительные элементы на схеме горного ущелья.';
+  }
+
+  // TAB 2: Mine Trigger Simulator
+  let currentMine = 'tm62';
+  function selectMine(m, el) {
+    currentMine = m;
+    document.querySelectorAll('.mine-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    const fb = document.getElementById('triggerFeedback');
+    fb.className = 'feedback-box';
+    fb.textContent = 'Мина выбрана. Нажмите кнопку имитации воздействия.';
+  }
+  function testTrigger(act) {
+    const fb = document.getElementById('triggerFeedback');
+    const matrix = {
+      tm62: {
+        soldier: ['ok', 'НЕ СРАБАТЫВАЕТ: Масса пехотинца (~80 кгс) меньше порога срабатывания взрывателя МВЧ-62 (150–550 кгс). Однако наступать на любые мины категорически запрещено!'],
+        wire: ['ok', 'НЕ СРАБАТЫВАЕТ: ТМ-62М — мина нажимного действия и не имеет штатной растяжки (но может быть установлена на неизвлекаемость!).'],
+        tank: ['err', 'ВЗРЫВ! Усилие свыше 150–550 кгс разрушает датчик цели, детонирует 7,5 кг ВВ — перебита гусеница и разрушены катки танка/БМП.']
+      },
+      tm89: {
+        soldier: ['ok', 'НЕ СРАБАТЫВАЕТ: Неконтактный магнитный датчик реагирует только на крупную металлическую массу бронетехники.'],
+        wire: ['ok', 'НЕ СРАБАТЫВАЕТ: Устанавливается без растяжек.'],
+        tank: ['err', 'ВЗРЫВ! Магнитный датчик сработал под днищем машины — кумулятивная струя пробивает броню до 100 мм.']
+      },
+      pmn2: {
+        soldier: ['err', 'ВЗРЫВ! Порог срабатывания всего 5–25 кгс — наступание человека вызывает мгновенный подрыв 100 г ВВ (тяжелая минно-взрывная травма стопы).'],
+        wire: ['ok', 'НЕ СРАБАТЫВАЕТ: ПМН-2 — мина нажимного действия.'],
+        tank: ['err', 'ВЗРЫВ! Мина раздавлена гусеницей, однако для тяжелой бронетехники заряд 100 г безопасен.']
+      },
+      pomz2: {
+        soldier: ['ok', 'Если не задета проволочная растяжка — взрыва не происходит, но пехотинец находится в зоне сплошного поражения (4–8 м)!'],
+        wire: ['err', 'ВЗРЫВ! Натяжение проволоки выдернуло чеку взрывателя МУВ — чугунный корпус дробится на осколки (радиус 4–8 м).'],
+        tank: ['err', 'ВЗРЫВ при обрыве растяжки техникой (осколки не пробивают броню, но опасны для десанта на броне).']
+      },
+      ozm72: {
+        soldier: ['ok', 'Если не задета растяжка (15 м) — подрыва нет, но любое неосторожное движение смертельно опасно!'],
+        wire: ['err', 'ВЗРЫВ! Вышибной заряд подбросил мину на высоту 0,6–0,9 м; разлет 2400 готовых осколков в радиусе до 25 м!'],
+        tank: ['err', 'ВЗРЫВ при задевании растяжки техникой — круговой разлет 2400 осколков на 25 м.']
+      },
+      mon50: {
+        soldier: ['ok', 'В неуправляемом варианте срабатывает от натяжного датчика (растяжки), в управляемом — по команде оператора.'],
+        wire: ['err', 'ВЗРЫВ! Направленный поток 485–540 поражающих элементов накрывает сектор 54° на дальность до 50 м!'],
+        tank: ['err', 'ВЗРЫВ при обрыве растяжки — поражение небронированной техники и живой силы на 50 м.']
+      }
+    };
+    const [cls, msg] = matrix[currentMine][act];
+    fb.className = 'feedback-box ' + cls;
+    fb.textContent = msg;
+  }
+
+  // TAB 3: Sequence Constructor
+  const correctSteps = [
+    { step: 1, text: 'СТОП! Немедленно прекратить движение, не прикасаться и не сдвигать предмет.' },
+    { step: 2, text: 'Громко предупредить окружающих и товарищей об опасности («Стой! Мины!»).' },
+    { step: 3, text: 'Осторожно отойти строго по своим собственным следам на безопасное расстояние (100–200 м за укрытие).' },
+    { step: 4, text: 'На безопасном расстоянии обозначить границу опасной зоны подручными ориентирами.' },
+    { step: 5, text: 'Соблюдать радиотишину: не пользоваться телефоном и рацией ближе 50–100 м от ВОП.' },
+    { step: 6, text: 'Позвонить в Единую службу спасения МЧС КР (112) или ОВД (102) и дождаться саперов.' }
+  ];
+  let expectedStep = 1;
+
+  function renderSeq() {
+    expectedStep = 1;
+    const shuffled = [...correctSteps].sort(() => Math.random() - 0.5);
+    const list = document.getElementById('seqList');
+    list.innerHTML = shuffled.map(item => `
+      <div class="seq-item" onclick="pickStep(${item.step}, this)">
+        <span>${item.text}</span>
+        <span class="seq-badge">Выбрать</span>
+      </div>
+    `).join('');
+  }
+  function pickStep(st, el) {
+    const fb = document.getElementById('seqFeedback');
+    if (st === expectedStep) {
+      el.classList.add('done');
+      el.querySelector('.seq-badge').textContent = `Шаг № ${st} ✓`;
+      expectedStep++;
+      fb.className = 'feedback-box ok';
+      fb.textContent = expectedStep > 6
+        ? 'ОТЛИЧНО! Полный алгоритм действий при обнаружении ВОП (Закон КР «О Гражданской защите» № 54, ст. 12) выстроен безошибочно!'
+        : `Верно! Выберите следующий шаг (Шаг № ${expectedStep}).`;
+    } else {
+      fb.className = 'feedback-box err';
+      fb.textContent = `Нарушение последовательности безопасности! Сначала необходимо выполнить Шаг № ${expectedStep}.`;
+    }
+  }
+  function resetSeq() {
+    renderSeq();
+    const fb = document.getElementById('seqFeedback');
+    fb.className = 'feedback-box';
+    fb.textContent = 'Выберите Шаг № 1 — самое первое действие при обнаружении подозрительного предмета.';
+  }
+  renderSeq();
+</script>
+</body>
+</html>
